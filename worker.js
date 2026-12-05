@@ -2,6 +2,7 @@
 // Deployed from GitHub with wrangler.toml. Needs a Secret named ADMIN_PASSWORD, set in the Cloudflare dashboard.
 // The password is never written in this file. Each activation key locks to the first phone that uses it.
 const CORS = { 'access-control-allow-origin': '*' };
+const BOT_SITE = 'https://morgankat.github.io';
 const json = (o, status = 200, h = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...h } });
 const norm = k => String(k || '').trim().toUpperCase().slice(0, 40);
 function newKey() {
@@ -14,8 +15,14 @@ export default {
     const path = new URL(req.url).pathname.replace(/\/+$/, '');
     if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
     if (path === '/admin') return new Response(ADMIN, { headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' } });
-    if (req.method === 'POST' && (path === '/verify' || path === '/admin/api'))
-      return env.LICENSE.get(env.LICENSE.idFromName('main')).fetch(req);
+    if (req.method === 'POST' && (path === '/verify' || path === '/admin/api')) {
+      const res = await env.LICENSE.get(env.LICENSE.idFromName('main')).fetch(req);
+      if (path !== '/admin/api') return res;
+      // lets the admin screen inside the bot read the answers; the password is still required for every action
+      const h = new Headers(res.headers);
+      h.set('access-control-allow-origin', BOT_SITE);
+      return new Response(res.body, { status: res.status, headers: h });
+    }
     return new Response('HEDGE AI licence server');
   }
 };
